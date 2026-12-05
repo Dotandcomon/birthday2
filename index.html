@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ascii_anim.py — ascii-studio</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1e1e1e; --bg2:#252526; --bg3:#2d2d30; --border:#3c3c3c;
+  --fg:#d4d4d4; --muted:#858585; --term-bg:#0c0c0c; --term-green:#4af626;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;padding:16px;background:#0a0a0a;color:var(--fg);
+  font-family:'JetBrains Mono',Consolas,'Courier New',monospace;
+  display:flex;align-items:center;justify-content:center;
+}
+.window{
+  width:min(1440px,100%);height:min(92vh,920px);
+  background:var(--bg);border:1px solid #333;border-radius:10px;overflow:hidden;
+  display:flex;flex-direction:column;box-shadow:0 24px 70px rgba(0,0,0,.75);
+}
+.titlebar{height:40px;background:var(--bg3);display:flex;align-items:center;gap:12px;padding:0 12px;border-bottom:1px solid var(--border);flex:0 0 auto}
+.dots{display:flex;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%;display:block}
+.dot.r{background:#ff5f56}.dot.y{background:#ffbd2e}.dot.g{background:#27c93f}
+.title{font-size:12px;color:var(--muted);flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tools{display:flex;gap:8px}
+.btn{background:#0e639c;color:#fff;border:none;padding:6px 14px;border-radius:4px;font-family:inherit;font-size:12px;cursor:pointer;transition:.15s}
+.btn:hover{background:#1177bb}
+.btn:active{transform:translateY(1px)}
+.btn.stop{background:#a1260d}
+.btn.stop:hover{background:#c42b10}
+.body{display:flex;flex:1;min-height:0}
+.sidebar{width:190px;background:var(--bg2);border-right:1px solid var(--border);padding:10px 0;font-size:12px;overflow:auto;flex:0 0 auto}
+.side-title{font-size:10px;letter-spacing:1px;color:var(--muted);padding:0 16px 8px}
+.file{padding:5px 16px;color:#ccc;cursor:default;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file.active{background:#37373d;color:#fff;border-left:2px solid #0e639c;padding-left:14px}
+.editor{flex:1 1 54%;min-width:0;display:flex;flex-direction:column;background:#1e1e1e}
+.tabs{height:36px;background:var(--bg2);display:flex;align-items:stretch;border-bottom:1px solid var(--border);flex:0 0 auto}
+.tab{padding:0 16px;display:flex;align-items:center;gap:10px;font-size:12px;background:#1e1e1e;border-right:1px solid var(--border);color:#fff}
+.tab .x{color:var(--muted);font-size:14px}
+.code{flex:1;overflow:auto;padding:10px 0;margin:0;font-size:13px;line-height:1.55}
+.line{display:flex;white-space:pre}
+.ln{width:46px;flex:0 0 46px;text-align:right;padding-right:14px;color:#5a5a5a;user-select:none}
+.src{flex:1;padding-right:18px}
+.c-kw{color:#569cd6}.c-str{color:#ce9178}.c-com{color:#6a9955}.c-num{color:#b5cea8}.c-fn{color:#dcdcaa}
+.terminal{flex:1 1 46%;min-width:0;display:flex;flex-direction:column;background:var(--term-bg);border-left:1px solid var(--border)}
+.term-tabs{height:36px;background:#1a1a1a;display:flex;align-items:center;padding:0 14px;gap:20px;font-size:11px;letter-spacing:.6px;color:var(--muted);border-bottom:1px solid #222;flex:0 0 auto}
+.term-tabs .on{color:#fff;height:100%;display:flex;align-items:center;box-shadow:inset 0 -2px 0 var(--term-green)}
+.term-body{flex:1;overflow:auto;padding:10px 14px;font-size:13px;line-height:1.45;color:#cfcfcf}
+.term-body pre{margin:0;font-family:inherit;white-space:pre}
+.term-line{white-space:pre-wrap;word-break:break-word}
+.prompt{color:var(--term-green)}
+.err{color:#f48771}
+.ok{color:#89d185}
+.dim{color:#6e7681}
+.warn{color:#e2c08d}
+.term-input{display:flex;gap:8px;padding:9px 14px;border-top:1px solid #1a1a1a;align-items:center;flex:0 0 auto}
+.term-input span{color:var(--term-green);font-size:13px}
+.term-input input{flex:1;background:transparent;border:none;outline:none;color:#eee;font-family:inherit;font-size:13px;caret-color:var(--term-green)}
+.term-input input:disabled{opacity:.4;cursor:not-allowed}
+.statusbar{height:24px;background:#007acc;display:flex;align-items:center;padding:0 14px;font-size:11px;gap:18px;color:#fff;flex:0 0 auto}
+.grow{flex:1}
+@media (max-width:900px){
+  body{padding:0}
+  .window{height:100vh;border-radius:0;border:none}
+  .sidebar{display:none}
+  .body{flex-direction:column}
+  .editor{flex:1 1 50%}
+  .terminal{flex:1 1 50%;border-left:none;border-top:1px solid var(--border)}
+  .title{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="window">
+  <div class="titlebar">
+    <div class="dots"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i></div>
+    <div class="title">ascii_anim.py — ascii-studio</div>
+    <div class="tools">
+      <button class="btn" id="btnRun">▶ Запустить</button>
+    </div>
+  </div>
+
+  <div class="body">
+    <aside class="sidebar">
+      <div class="side-title">ПРОВОДНИК</div>
+      <div class="file active">🐍 animation.py</div>
+      <div class="file">📄 ascii.txt</div>
+      <div class="file">📄 README.md</div>
+    </aside>
+
+    <main class="editor">
+      <div class="tabs"><div class="tab">🐍 animation.py <span class="x">×</span></div></div>
+      <pre class="code" id="code"></pre>
+    </main>
+
+    <section class="terminal">
+      <div class="term-tabs"><span class="on">ТЕРМИНАЛ</span><span>ВЫВОД</span><span>ПРОБЛЕМЫ</span></div>
+      <div class="term-body" id="termBody"></div>
+      <div class="term-input">
+        <span>❯</span>
+        <input id="termInput" disabled autocomplete="off" spellcheck="false" placeholder="Нажми ▶ Запустить чтобы начать">
+      </div>
+    </section>
+  </div>
+
+  <div class="statusbar">
+    <span>⎇ main</span><span>Python 3.11</span><span>UTF-8</span><span>Ln 1, Col 1</span>
+    <span class="grow"></span><span id="status">● готов</span>
+  </div>
+</div>
+
+<!-- ===== КОД В РЕДАКТОРЕ (для красоты, менять не обязательно) ===== -->
+<script type="text/plain" id="pySource">
+import math
+import time
+import os
+
+W, H = 80, 22
+CHARS = ".,-~:;=!*#$@"
+
+
+def render(t: float) -> str:
+    """Возвращает один кадр ASCII-анимации (вращающийся тор)."""
+    A, B = t * 0.07, t * 0.03
+    out = [" "] * (W * H)
+    zbuf = [0.0] * (W * H)
+
+    for j in range(0, 628, 7):
+        j /= 100.0
+        ct, st = math.cos(j), math.sin(j)
+        for i in range(0, 628, 2):
+            i /= 100.0
+            sp, cp = math.sin(i), math.cos(i)
+            h = ct + 2
+            D = 1 / (sp * h * math.sin(A) + st * math.cos(A) + 5)
+            tx = sp * h * math.cos(A) - st * math.sin(A)
+            x = int(W / 2 + 30 * D * (cp * h * math.cos(B) - tx * math.sin(B)))
+            y = int(H / 2 + 15 * D * (cp * h * math.sin(B) + tx * math.cos(B)))
+            N = int(8 * ((st * math.sin(A) - sp * ct * math.cos(A)) * math.cos(B)
+                         - sp * ct * math.sin(A) - st * math.cos(A)
+                         - cp * ct * math.sin(B)))
+            if 0 <= x < W and 0 <= y < H:
+                o = x + W * y
+                if D > zbuf[o]:
+                    zbuf[o] = D
+                    out[o] = CHARS[N if N > 0 else 0]
+
+    return "".join("".join(out[y * W:(y + 1) * W]) + "\n" for y in range(H))
+
+
+def main():
+    os.system("cls" if os.name == "nt" else "clear")
+    t = 0.0
+    while True:
+        print(render(t), end="")
+        time.sleep(0.03)
+        t += 1
+
+
+if _name_ == "_main_":
+    main()
+</script>
+
+<!-- ===== ASCII-АРТ перед гифкой ===== -->
+<pre id="secretArt" hidden>
+        ╔══════════════════════════════════════╗
+        ║         ДОСТУП РАЗРЕШЁН  ✔           ║
+        ╚══════════════════════════════════════╝
+
+             |\      _,,,---,,_
+             /,`.-'`'    -.  ;-;;,_
+            |,4-  ) )-,_..;\ (  `'-'
+           '---''(_/--'  `-'\_)
+
+        Сейчас начнётся что-то красивое…
+</pre>
+
+<script>
+/* ============================================================
+   НАСТРОЙКИ — меняй тут
+   ============================================================ */
+const PASSWORD      = "8786";
+const PASSWORD_HINT = "My clematis";
+
+const GIF_SRC         = "gift.gif"; // ← имя файла гифки (рядом с HTML)
+const GIF_AUTOHIDE_MS = 0;              // 0 = крутится до "Стоп"
+                                        //    20000 = скроется через 20 сек
+
+/* ============================================================
+   ПОДСВЕТКА КОДА
+   ============================================================ */
+const BUILTINS = new Set(['print','input','len','range','int','float','str','abs','min','max','enumerate','zip','open','sum','round','list','dict','set','tuple','bool']);
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function highlight(code){
+  const re = /("""[\s\S]*?"""|"[^"\n]*"|'[^'\n]*'|#[^\n]*|\b\d+(?:\.\d+)?\b|\b(?:import|from|def|return|if|elif|else|for|while|in|not|and|or|True|False|None|class|with|as|try|except|pass|break|continue|lambda|global|yield)\b|\b(?:print|input|len|range|int|float|str|abs|min|max|enumerate|zip|open|sum|round|list|dict|set|tuple|bool)\b)/g;
+  let out='',last=0,m;
+  while((m=re.exec(code))!==null){
+    out+=esc(code.slice(last,m.index));
+    const tok=m[0];let cls='c-kw';
+    if(tok[0]==='#')cls='c-com';
+    else if(tok[0]==='"'||tok[0]==="'")cls='c-str';
+    else if(/^\d/.test(tok))cls='c-num';
+    else if(BUILTINS.has(tok))cls='c-fn';
+    out+='<span class="'+cls+'">'+esc(tok)+'</span>';
+    last=m.index+tok.length;
+  }
+  return out+esc(code.slice(last));
+}
+function renderCode(){
+  const src=document.getElementById('pySource').textContent.trim();
+  document.getElementById('code').innerHTML=highlight(src).split('\n').map((l,i)=>
+    '<div class="line"><span class="ln">'+(i+1)+'</span><span class="src">'+(l||' ')+'</span></div>'
+  ).join('');
+}
+renderCode();
+
+/* ============================================================
+   ТЕРМИНАЛ
+   ============================================================ */
+const body     = document.getElementById('termBody');
+const input    = document.getElementById('termInput');
+const statusEl = document.getElementById('status');
+const btnRun   = document.getElementById('btnRun');
+let gifEl = null;
+
+function line(text, cls){
+  const d = document.createElement('div');
+  d.className = 'term-line ' + (cls || '');
+  d.textContent = text;
+  body.appendChild(d);
+  body.scrollTop = body.scrollHeight;
+  return d;
+}
+function clearTerm(){ body.innerHTML=''; gifEl=null; }
+
+/* ============================================================
+   СОСТОЯНИЕ
+   idle → name → age → password → animating
+   ============================================================ */
+let state = 'idle';
+let user  = { name: null, age: null };
+let pendingTimeout = null;
+
+function setIdle(){
+  state='idle';
+  input.disabled=true;
+  input.value='';
+  input.type='text';
+  input.placeholder='Нажми ▶ Запустить чтобы начать';
+  btnRun.textContent='▶ Запустить';
+  btnRun.classList.remove('stop');
+  statusEl.textContent='● готов';
+}
+function stopAll(){
+  if (pendingTimeout){ clearTimeout(pendingTimeout); pendingTimeout=null; }
+  stopAnimation();
+}
+function startFlow(){
+  stopAll();
+  clearTerm();
+  user = { name:null, age:null };
+  state = 'name';
+  input.disabled=false;
+  input.type='text';
+  input.value='';
+  input.placeholder='Введи имя и нажми Enter…';
+  input.focus();
+  btnRun.textContent='✖ Отмена';
+  btnRun.classList.add('stop');
+  statusEl.textContent='● ожидание ввода';
+  line('▶ python animation.py', 'prompt');
+  line('Для запуска нужно пройти проверку.', 'dim');
+  line('');
+  line('Как тебя зовут?', 'ok');
+}
+function cancelFlow(){
+  stopAll();
+  setIdle();
+  line('Отменено.', 'dim');
+}
+function stopAnim(){
+  stopAll();
+  setIdle();
+  line('■ Остановлено.', 'dim');
+}
+btnRun.addEventListener('click', () => {
+  if (state === 'idle')            startFlow();
+  else if (state === 'animating')  stopAnim();
+  else                             cancelFlow();
+});
+
+input.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const v = input.value.trim();
+  input.value = '';
+  if (!v) return;
+  const echo = (state === 'password') ? '•'.repeat(v.length) : v;
+  line('❯ ' + echo, 'dim');
+
+  if (state === 'name'){
+    user.name = v;
+    state = 'age';
+    line('Привет, ' + user.name + '!', 'ok');
+    line('');
+    line('Сколько тебе лет?', 'ok');
+    input.placeholder = 'Введи возраст…';
+  }
+  else if (state === 'age'){
+    const n = parseInt(v, 10);
+    if (isNaN(n) || n <= 0 || n > 130){
+      line('Введи возраст числом (1–130):', 'err');
+      return;
+    }
+    user.age = n;
+    state = 'password';
+    line('Возраст: ' + n + '.', 'ok');
+    line('');
+    line('🔒 Требуется пароль.', 'warn');
+    line('   Подсказка: "' + PASSWORD_HINT + '"', 'warn');
+    line('Введи пароль:', 'warn');
+    input.type = 'password';
+    input.placeholder = 'Введи пароль…';
+    input.focus();
+  }
+  else if (state === 'password'){
+    if (v === PASSWORD){
+      line('✔ Пароль верный.', 'ok');
+      state = 'animating';
+      input.disabled = true;
+      input.type = 'text';
+      input.placeholder = '';
+      btnRun.textContent = '■ Стоп';
+      statusEl.textContent = '● выполняется…';
+      showSecret();
+      pendingTimeout = setTimeout(startAnimation, 1200);
+    } else {
+      line('✖ Неверный пароль. Попробуй ещё раз.', 'err');
+      input.focus();
+    }
+  }
+});
+
+function showSecret(){
+  const pre = document.createElement('pre');
+  pre.textContent = document.getElementById('secretArt').textContent.replace(/^\n/, '');
+  pre.style.color = 'var(--term-green)';
+  pre.style.margin = '6px 0';
+  body.appendChild(pre);
+  body.scrollTop = body.scrollHeight;
+}
+
+/* ============================================================
+   АНИМАЦИЯ — просто гифка
+   ============================================================ */
+function startAnimation(){
+  pendingTimeout = null;
+  if (gifEl) return;
+
+  line('▶ Анимация запущена.', 'prompt');
+
+  gifEl = document.createElement('img');
+  gifEl.id  = 'animGif';
+  gifEl.src = GIF_SRC;
+  gifEl.alt = 'Happy Birthday';
+  gifEl.style.display      = 'block';
+  gifEl.style.maxWidth     = '100%';
+  gifEl.style.maxHeight    = '520px';
+  gifEl.style.objectFit    = 'contain';
+  gifEl.style.margin       = '8px auto';
+  gifEl.style.borderRadius = '6px';
+  body.appendChild(gifEl);
+  body.scrollTop = body.scrollHeight;
+
+  gifEl.onerror = () => {
+    line('Ошибка: не найден файл "' + GIF_SRC + '" рядом с HTML.', 'err');
+    gifEl.remove();
+    gifEl = null;
+    setIdle();
+  };
+
+  if (GIF_AUTOHIDE_MS > 0){
+    pendingTimeout = setTimeout(() => {
+      line('■ Готово.', 'dim');
+      stopAnim();
+    }, GIF_AUTOHIDE_MS);
+  }
+}
+
+function stopAnimation(){
+  if (gifEl){ gifEl.remove(); gifEl = null; }
+}
+
+document.querySelector('.terminal').addEventListener('click', () => {
+  if (!input.disabled) input.focus();
+});
+
+/* ---------- приветствие ---------- */
+(function boot(){
+  line('Python 3.11 · ascii-studio terminal', 'dim');
+  line('');
+  line('Нажми ▶ Запустить в правом верхнем углу.', 'dim');
+})();
+</script>
+</body>
+</html>
